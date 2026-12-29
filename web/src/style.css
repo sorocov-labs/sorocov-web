@@ -314,3 +314,79 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
+
+.file-table .filter {
+  width: min(100%, 320px);
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+button.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+th[aria-sort="ascending"] button.sort::after {
+  content: " ▲";
+  font-size: 0.75em;
+}
+
+th[aria-sort="descending"] button.sort::after {
+  content: " ▼";
+  font-size: 0.75em;
+}
+
+table.code td.ln a {
+  color: inherit;
+  text-decoration: none;
+}
+
+table.code td.ln a:hover {
+  text-decoration: underline;
+}
+
+table.code tr:target td {
+  box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
+}
+
+.source-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.source-nav .hint {
+  margin: 0;
+}
+
+table.code tr.current td {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+details.meta dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+}
+
+details.meta dt {
+  color: var(--muted);
+}
+
+details.meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

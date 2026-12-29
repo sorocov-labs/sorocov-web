@@ -20,33 +20,106 @@ function bar(pct: number): HTMLElement {
   return outer;
 }
 
-/** The file table. `onOpen` is called with a file's index. */
+/** One file's numbers, kept with its index in the original list. */
+interface FileRow {
+  index: number;
+  file: FileCoverage;
+  hit: number;
+  total: number;
+  pct: number;
+  missed: number[];
+}
+
+function fileRows(files: FileCoverage[]): FileRow[] {
+  return files.map((file, index) => {
+    const hit = [...file.lines.values()].filter(Boolean).length;
+    const total = file.lines.size;
+    const missed = [...file.lines].filter(([, v]) => !v).map(([n]) => n).sort((a, b) => a - b);
+    return { index, file, hit, total, pct: percent(hit, total), missed };
+  });
+}
+
+function fileRow(r: FileRow, onOpen: (i: number) => void): HTMLElement {
+  const tr = el("tr");
+  const name = el("td");
+  const button = el("button", "link", r.file.path);
+  button.type = "button";
+  button.addEventListener("click", () => onOpen(r.index));
+  name.append(button);
+  tr.append(name, el("td", "num", `${r.hit}/${r.total} (${r.pct.toFixed(1)}%)`));
+  const b = el("td");
+  b.append(bar(r.pct));
+  tr.append(b, el("td", "missed", r.missed.length ? ranges(r.missed) : "—"));
+  return tr;
+}
+
+type SortKey = "path" | "coverage" | "missed";
+
+const SORTS: Record<SortKey, (a: FileRow, b: FileRow) => number> = {
+  path: (a, b) => a.file.path.localeCompare(b.file.path),
+  coverage: (a, b) => a.pct - b.pct || a.file.path.localeCompare(b.file.path),
+  missed: (a, b) => b.missed.length - a.missed.length || a.file.path.localeCompare(b.file.path),
+};
+
+const COLUMNS: [string, SortKey | null][] = [
+  ["File", "path"],
+  ["Lines", "coverage"],
+  ["", null],
+  ["Not covered", "missed"],
+];
+
+/**
+ * The file table, sorted by clicking a column header (again to reverse).
+ * `onOpen` is called with a file's index in `files`.
+ */
 export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): HTMLElement {
+  const wrap = el("div", "file-table");
+  const filter = el("input", "filter");
+  filter.type = "search";
+  filter.placeholder = "Filter files";
+  filter.setAttribute("aria-label", "Filter files by path");
   const table = el("table", "files");
   const head = el("tr");
-  for (const h of ["File", "Lines", "", "Not covered"]) head.append(el("th", undefined, h));
+  const body = el("tbody");
+  const empty = el("p", "hint", "No file matches the filter.");
+  empty.hidden = true;
+  const rows = fileRows(files);
+  let sort: SortKey = "path";
+  let ascending = true;
+  const draw = () => {
+    const query = filter.value.trim().toLowerCase();
+    const shown = rows.filter((r) => r.file.path.toLowerCase().includes(query)).sort(SORTS[sort]);
+    if (!ascending) shown.reverse();
+    body.replaceChildren(...shown.map((r) => fileRow(r, onOpen)));
+    empty.hidden = shown.length > 0;
+    for (const th of head.querySelectorAll<HTMLElement>("th[data-key]")) {
+      th.setAttribute("aria-sort", th.dataset.key === sort ? (ascending ? "ascending" : "descending") : "none");
+    }
+  };
+  for (const [label, key] of COLUMNS) {
+    const th = el("th");
+    if (key) {
+      const button = el("button", "sort", label);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        ascending = sort === key ? !ascending : true;
+        sort = key;
+        draw();
+      });
+      th.append(button);
+      th.dataset.key = key;
+    } else {
+      th.textContent = label;
+    }
+    head.append(th);
+  }
   table.append(el("thead"));
   table.tHead!.append(head);
-  const body = el("tbody");
-  files.forEach((f, i) => {
-    const hit = [...f.lines.values()].filter(Boolean).length;
-    const total = f.lines.size;
-    const pct = percent(hit, total);
-    const missed = [...f.lines].filter(([, v]) => !v).map(([n]) => n).sort((a, b) => a - b);
-    const tr = el("tr");
-    const name = el("td");
-    const button = el("button", "link", f.path);
-    button.type = "button";
-    button.addEventListener("click", () => onOpen(i));
-    name.append(button);
-    tr.append(name, el("td", "num", `${hit}/${total} (${pct.toFixed(1)}%)`));
-    const b = el("td");
-    b.append(bar(pct));
-    tr.append(b, el("td", "missed", missed.length ? ranges(missed) : "—"));
-    body.append(tr);
-  });
   table.append(body);
-  return table;
+  filter.addEventListener("input", draw);
+  draw();
+  wrap.append(filter, table, empty);
+  return wrap;
 }
 
 export function functionTable(functions: FunctionCoverage[]): HTMLElement {
@@ -69,6 +142,36 @@ export function functionTable(functions: FunctionCoverage[]): HTMLElement {
   return table;
 }
 
+/** The coverage map fields the details panel shows. */
+interface MapInfo {
+  module_id: number;
+  wasm_sha256: string;
+  flush: string;
+  words: number;
+  files: string[];
+  probes: unknown[];
+}
+
+/** The coverage map's metadata, folded away under the summary. */
+export function mapDetails(map: MapInfo): HTMLElement {
+  const details = el("details", "meta");
+  details.append(el("summary", undefined, "Map details"));
+  const list = el("dl");
+  const item = (term: string, value: string, title?: string) => {
+    const dd = el("dd", "mono", value);
+    if (title) dd.title = title;
+    list.append(el("dt", undefined, term), dd);
+  };
+  item("module id", map.module_id.toString(16).padStart(8, "0"));
+  item("wasm sha256", `${map.wasm_sha256.slice(0, 16)}…`, map.wasm_sha256);
+  item("flush", map.flush);
+  item("probes", String(map.probes.length));
+  item("counter words", String(map.words));
+  item("source files", String(map.files.length));
+  details.append(list);
+  return details;
+}
+
 /** Finds the source text for a coverage path among the files the user added. */
 export function findSource(path: string, sources: Map<string, string>): string | undefined {
   if (sources.has(path)) return sources.get(path);
@@ -76,6 +179,23 @@ export function findSource(path: string, sources: Map<string, string>): string |
     if (sameFile(p, path)) return text;
   }
   return undefined;
+}
+
+/** Moves the source view that was shown or used last. */
+let activeNav: ((step: number) => void) | null = null;
+
+document.addEventListener("keydown", (e) => {
+  if (!activeNav || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target as HTMLElement | null;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (e.key === "n") activeNav(1);
+  else if (e.key === "p") activeNav(-1);
+});
+
+/** The first line of each run of uncovered lines, in order. */
+export function missedRunStarts(file: FileCoverage): number[] {
+  const missed = [...file.lines].filter(([, v]) => !v).map(([n]) => n).sort((a, b) => a - b);
+  return missed.filter((n, i) => i === 0 || missed[i - 1] !== n - 1);
 }
 
 /**
@@ -103,13 +223,46 @@ export function sourceView(file: FileCoverage, source: string | undefined): HTML
     const tr = el("tr");
     tr.dataset.state = state === undefined ? "none" : state ? "hit" : "miss";
     tr.id = `L${n}`;
-    tr.append(el("td", "ln", String(n)), el("td", "mark", state === undefined ? "" : state ? "✓" : "✗"));
+    const ln = el("td", "ln");
+    const anchor = el("a", undefined, String(n));
+    anchor.href = `#L${n}`;
+    ln.append(anchor);
+    tr.append(ln, el("td", "mark", state === undefined ? "" : state ? "✓" : "✗"));
     const code = el("td", "text");
     code.textContent = text || " ";
     tr.append(code);
     table.append(tr);
   });
-  wrap.append(table);
+  const starts = missedRunStarts(file);
+  let at = -1;
+  const go = (step: number) => {
+    if (starts.length === 0) return;
+    at = (at + step + starts.length) % starts.length;
+    table.querySelector("tr.current")?.classList.remove("current");
+    const row = table.querySelector<HTMLElement>(`#L${starts[at]}`);
+    row?.classList.add("current");
+    row?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const nav = el("div", "source-nav");
+  const prev = el("button", "secondary", "↑ Previous uncovered");
+  const next = el("button", "secondary", "↓ Next uncovered");
+  prev.type = next.type = "button";
+  prev.disabled = next.disabled = starts.length === 0;
+  prev.addEventListener("click", () => go(-1));
+  next.addEventListener("click", () => go(1));
+  nav.append(
+    prev,
+    next,
+    el("span", "hint", `${starts.length} uncovered block${starts.length === 1 ? "" : "s"} · keys: n / p`),
+  );
+  wrap.append(nav, table);
+  activeNav = go;
+  wrap.addEventListener("click", () => (activeNav = go));
+  // A shared link such as `#L33`: scroll there once the view is on the page.
+  const target = /^#L(\d+)$/.exec(location.hash);
+  if (target && file.lines.size > 0) {
+    requestAnimationFrame(() => document.getElementById(`L${target[1]}`)?.scrollIntoView({ block: "center" }));
+  }
   return wrap;
 }
 
