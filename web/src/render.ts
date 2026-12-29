@@ -183,8 +183,14 @@ function gapReport(list: Gap[], labels: [string, string], jump: (path: string, l
   const head = el("div", "gaps-head");
   const copy = el("button", "secondary", "Copy as Markdown");
   copy.type = "button";
-  copy.addEventListener("click", () => {
-    void navigator.clipboard.writeText(gapsMarkdown(list, labels));
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(gapsMarkdown(list, labels));
+      copy.textContent = "Copied";
+    } catch (err) {
+      copy.textContent = `Copy failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    setTimeout(() => (copy.textContent = "Copy as Markdown"), 2000);
   });
   head.append(el("h3", undefined, "Gaps"), copy);
   wrap.append(head);
