@@ -295,6 +295,19 @@ export function gaps(files: { path: string; lines: Map<number, Comparison> }[]):
     .filter((g) => g.onlyA.length + g.onlyB.length > 0);
 }
 
+/** The gap report as a Markdown list, for issues and pull request comments. */
+export function gapsMarkdown(list: Gap[], labels: [string, string]): string {
+  if (list.length === 0) return `${labels[0]} and ${labels[1]} cover the same lines.\n`;
+  const out = [`Lines only one source covers (${labels[0]} vs ${labels[1]}):`, ""];
+  for (const g of list) {
+    const parts: string[] = [];
+    if (g.onlyA.length) parts.push(`only ${labels[0]}: ${ranges(g.onlyA)}`);
+    if (g.onlyB.length) parts.push(`only ${labels[1]}: ${ranges(g.onlyB)}`);
+    out.push(`- \`${g.path}\`: ${parts.join("; ")}`);
+  }
+  return `${out.join("\n")}\n`;
+}
+
 /** Turns sorted line numbers into ranges such as `12-14, 20`. */
 export function ranges(lines: number[]): string {
   const out: string[] = [];
