@@ -53,16 +53,57 @@ function fileRow(r: FileRow, onOpen: (i: number) => void): HTMLElement {
   return tr;
 }
 
-/** The file table. `onOpen` is called with a file's index. */
+type SortKey = "path" | "coverage" | "missed";
+
+const SORTS: Record<SortKey, (a: FileRow, b: FileRow) => number> = {
+  path: (a, b) => a.file.path.localeCompare(b.file.path),
+  coverage: (a, b) => a.pct - b.pct || a.file.path.localeCompare(b.file.path),
+  missed: (a, b) => b.missed.length - a.missed.length || a.file.path.localeCompare(b.file.path),
+};
+
+const COLUMNS: [string, SortKey | null][] = [
+  ["File", "path"],
+  ["Lines", "coverage"],
+  ["", null],
+  ["Not covered", "missed"],
+];
+
+/**
+ * The file table, sorted by clicking a column header (again to reverse).
+ * `onOpen` is called with a file's index in `files`.
+ */
 export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): HTMLElement {
   const table = el("table", "files");
   const head = el("tr");
-  for (const h of ["File", "Lines", "", "Not covered"]) head.append(el("th", undefined, h));
+  const body = el("tbody");
+  const rows = fileRows(files);
+  let sort: SortKey = "path";
+  let ascending = true;
+  const draw = () => {
+    const shown = [...rows].sort(SORTS[sort]);
+    if (!ascending) shown.reverse();
+    body.replaceChildren(...shown.map((r) => fileRow(r, onOpen)));
+  };
+  for (const [label, key] of COLUMNS) {
+    const th = el("th");
+    if (key) {
+      const button = el("button", "sort", label);
+      button.type = "button";
+      button.addEventListener("click", () => {
+        ascending = sort === key ? !ascending : true;
+        sort = key;
+        draw();
+      });
+      th.append(button);
+    } else {
+      th.textContent = label;
+    }
+    head.append(th);
+  }
   table.append(el("thead"));
   table.tHead!.append(head);
-  const body = el("tbody");
-  for (const r of fileRows(files)) body.append(fileRow(r, onOpen));
   table.append(body);
+  draw();
   return table;
 }
 
