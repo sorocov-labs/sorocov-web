@@ -142,6 +142,36 @@ export function functionTable(functions: FunctionCoverage[]): HTMLElement {
   return table;
 }
 
+/** The coverage map fields the details panel shows. */
+interface MapInfo {
+  module_id: number;
+  wasm_sha256: string;
+  flush: string;
+  words: number;
+  files: string[];
+  probes: unknown[];
+}
+
+/** The coverage map's metadata, folded away under the summary. */
+export function mapDetails(map: MapInfo): HTMLElement {
+  const details = el("details", "meta");
+  details.append(el("summary", undefined, "Map details"));
+  const list = el("dl");
+  const item = (term: string, value: string, title?: string) => {
+    const dd = el("dd", "mono", value);
+    if (title) dd.title = title;
+    list.append(el("dt", undefined, term), dd);
+  };
+  item("module id", map.module_id.toString(16).padStart(8, "0"));
+  item("wasm sha256", map.wasm_sha256);
+  item("flush", map.flush);
+  item("probes", String(map.probes.length));
+  item("counter words", String(map.words));
+  item("source files", String(map.files.length));
+  details.append(list);
+  return details;
+}
+
 /** Finds the source text for a coverage path among the files the user added. */
 export function findSource(path: string, sources: Map<string, string>): string | undefined {
   if (sources.has(path)) return sources.get(path);
