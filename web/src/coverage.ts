@@ -229,13 +229,23 @@ export function compare(a: FileCoverage[], b: FileCoverage[]): { path: string; l
   return out;
 }
 
-/** True when two paths end in the same file path (at least `dir/file`). */
-export function sameFile(x: string, y: string): boolean {
-  const px = x.replace(/\\/g, "/").split("/").filter(Boolean);
-  const py = y.replace(/\\/g, "/").split("/").filter(Boolean);
+function parts(path: string): string[] {
+  return path.replace(/\\/g, "/").split("/").filter(Boolean);
+}
+
+/** How many trailing path components two paths share. */
+export function suffixLength(x: string, y: string): number {
+  const px = parts(x);
+  const py = parts(y);
   let n = 0;
   while (n < px.length && n < py.length && px[px.length - 1 - n] === py[py.length - 1 - n]) n++;
-  return n >= Math.min(2, px.length, py.length) && n > 0;
+  return n;
+}
+
+/** True when two paths end in the same file path (at least `dir/file`). */
+export function sameFile(x: string, y: string): boolean {
+  const n = suffixLength(x, y);
+  return n >= Math.min(2, parts(x).length, parts(y).length) && n > 0;
 }
 
 /** Turns sorted line numbers into ranges such as `12-14, 20`. */
