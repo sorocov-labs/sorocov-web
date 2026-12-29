@@ -151,6 +151,15 @@ export function findSource(path: string, sources: Map<string, string>): string |
   return undefined;
 }
 
+/** Moves the source view that was shown or used last. */
+let activeNav: ((step: number) => void) | null = null;
+
+document.addEventListener("keydown", (e) => {
+  if (!activeNav || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "n") activeNav(1);
+  else if (e.key === "p") activeNav(-1);
+});
+
 /** The first line of each run of uncovered lines, in order. */
 export function missedRunStarts(file: FileCoverage): number[] {
   const missed = [...file.lines].filter(([, v]) => !v).map(([n]) => n).sort((a, b) => a - b);
@@ -209,8 +218,14 @@ export function sourceView(file: FileCoverage, source: string | undefined): HTML
   prev.disabled = next.disabled = starts.length === 0;
   prev.addEventListener("click", () => go(-1));
   next.addEventListener("click", () => go(1));
-  nav.append(prev, next, el("span", "hint", `${starts.length} uncovered block${starts.length === 1 ? "" : "s"}`));
+  nav.append(
+    prev,
+    next,
+    el("span", "hint", `${starts.length} uncovered block${starts.length === 1 ? "" : "s"} · keys: n / p`),
+  );
   wrap.append(nav, table);
+  activeNav = go;
+  wrap.addEventListener("click", () => (activeNav = go));
   // A shared link such as `#L33`: scroll there once the view is on the page.
   const target = /^#L(\d+)$/.exec(location.hash);
   if (target && file.lines.size > 0) {
