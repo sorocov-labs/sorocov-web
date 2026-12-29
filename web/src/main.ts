@@ -118,9 +118,16 @@ function entryFiles(entry: FileSystemEntry): Promise<{ name: string; file: File 
 document.addEventListener("dragover", (e) => {
   if (!e.dataTransfer?.types.includes("Files")) return;
   e.preventDefault();
+  document.body.classList.add("dragging");
+});
+
+document.addEventListener("dragleave", (e) => {
+  // relatedTarget is null when the pointer leaves the window.
+  if (e.relatedTarget === null) document.body.classList.remove("dragging");
 });
 
 document.addEventListener("drop", async (e) => {
+  document.body.classList.remove("dragging");
   if (!e.dataTransfer?.items.length) return;
   e.preventDefault();
   const entries = [...e.dataTransfer.items]
