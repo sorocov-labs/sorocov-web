@@ -176,7 +176,11 @@ export function sourceView(file: FileCoverage, source: string | undefined): HTML
     const tr = el("tr");
     tr.dataset.state = state === undefined ? "none" : state ? "hit" : "miss";
     tr.id = `L${n}`;
-    tr.append(el("td", "ln", String(n)), el("td", "mark", state === undefined ? "" : state ? "✓" : "✗"));
+    const ln = el("td", "ln");
+    const anchor = el("a", undefined, String(n));
+    anchor.href = `#L${n}`;
+    ln.append(anchor);
+    tr.append(ln, el("td", "mark", state === undefined ? "" : state ? "✓" : "✗"));
     const code = el("td", "text");
     code.textContent = text || " ";
     tr.append(code);
