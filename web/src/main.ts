@@ -84,6 +84,27 @@ $<HTMLButtonElement>("clear").addEventListener("click", () => {
   render();
 });
 
+// Files dropped anywhere on the page go where the pickers would send
+// them: Rust sources and manifests to the source view, everything else to
+// coverage.
+const SOURCE_FILE = /\.(rs|toml)$/;
+
+document.addEventListener("dragover", (e) => {
+  if (!e.dataTransfer?.types.includes("Files")) return;
+  e.preventDefault();
+});
+
+document.addEventListener("drop", async (e) => {
+  if (!e.dataTransfer?.files.length) return;
+  e.preventDefault();
+  for (const f of [...e.dataTransfer.files]) {
+    const text = await f.text();
+    if (SOURCE_FILE.test(f.name)) state.sources.set(f.name, text);
+    else addCoverageFile(f.name, text);
+  }
+  render();
+});
+
 function reset() {
   state.maps = [];
   state.hits = new Map();
