@@ -50,6 +50,52 @@ export function parseMap(text: string): CoverageMap {
   return map;
 }
 
+/**
+ * Decompresses gzip data with the platform's `DecompressionStream`
+ * (browsers and Node 18+), so CI artifacts like `lcov.info.gz` load as is.
+ */
+export async function gunzip(data: Blob | ArrayBuffer | Uint8Array): Promise<string> {
+  const blob = data instanceof Blob ? data : new Blob([data as BlobPart]);
+  return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+
+/** What a coverage file holds. */
+export type InputFormat = "map" | "lcov" | "events";
+
+/**
+ * Works out what a coverage file is from its content, with the file name
+ * as a fallback, so renamed files still load.
+ */
+export function detectFormat(name: string, text: string): InputFormat {
+  const first = text.trimStart().split("\n", 1)[0] ?? "";
+  if (/^(TN|SF):/.test(first)) return "lcov";
+  // A map is one object with a numeric `sorocov` version and `probes`.
+  // Snapshots mention "sorocov" only as a symbol value, never as a key.
+  const head = text.trimStart().slice(0, 4096);
+  if (head.startsWith("{") && /"sorocov"\s*:\s*\d/.test(head) && /"probes"\s*:/.test(text)) return "map";
+  if (name.endsWith(".sorocov.json")) return "map";
+  if (name.endsWith(".lcov") || name.endsWith(".info")) return "lcov";
+  return "events";
+}
+
+/**
+ * Adds `map` to `maps` unless the same map is already there, so loading a
+ * file twice doesn't render it twice. Returns a warning when a different
+ * build has the same module id.
+ */
+export function addMap(maps: CoverageMap[], map: CoverageMap): string | undefined {
+  const i = maps.findIndex((m) => m.module_id === map.module_id);
+  if (i < 0) {
+    maps.push(map);
+    return undefined;
+  }
+  if (maps[i].wasm_sha256 === map.wasm_sha256) return undefined;
+  // Events only carry the module id, so two builds with one id can't be
+  // told apart. Keep the newer map.
+  maps[i] = map;
+  return `two different builds share module id ${map.module_id.toString(16).padStart(8, "0")}; kept the map loaded last`;
+}
+
 /** Counter words for one contract, OR-ed across events. */
 export interface Hits {
   words: number[];
@@ -125,12 +171,22 @@ export function isDependency(path: string): boolean {
   );
 }
 
+/** Page-wide settings that change how coverage is computed. */
+export const options = {
+  /** Include lines from dependencies and the Rust toolchain. */
+  allFiles: false,
+};
+
 function probeHit(h: Hits | undefined, probe: number): boolean {
   const w = h?.words[Math.floor(probe / 32)] ?? 0;
   return (w & (1 << probe % 32)) !== 0;
 }
 
-export function lineCoverage(map: CoverageMap, hits: Map<number, Hits>, allFiles = false): ContractCoverage {
+export function lineCoverage(
+  map: CoverageMap,
+  hits: Map<number, Hits>,
+  allFiles = options.allFiles,
+): ContractCoverage {
   const h = hits.get(map.module_id);
   const files = new Map<string, LineMap>();
   const functions = new Map<string, FunctionCoverage>();

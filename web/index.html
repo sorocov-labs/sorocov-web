@@ -16,8 +16,8 @@
       <section class="inputs">
         <label class="drop">
           <strong>Coverage files</strong>
-          <span><code>*.sorocov.json</code> + <code>events.jsonl</code> or <code>test_snapshots/*.json</code>, and/or <code>lcov.info</code></span>
-          <input id="coverage-input" type="file" multiple accept=".json,.jsonl,.info,.lcov" />
+          <span><code>*.sorocov.json</code> + <code>events.jsonl</code> or <code>test_snapshots/*.json</code>, and/or <code>lcov.info</code> (gzipped is fine)</span>
+          <input id="coverage-input" type="file" multiple accept=".json,.jsonl,.info,.lcov,.gz" />
         </label>
         <label class="drop">
           <strong>Source folder</strong>
@@ -27,6 +27,7 @@
         <div class="actions">
           <button id="example" type="button">Load the example</button>
           <button id="clear" type="button" class="secondary">Clear</button>
+          <label class="toggle"><input id="all-files" type="checkbox" /> Include dependency files</label>
         </div>
       </section>
       <p id="status" role="status" aria-live="polite"></p>

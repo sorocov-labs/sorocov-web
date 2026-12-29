@@ -21,6 +21,9 @@ Open the page, drop in what sorocov wrote, and see your contract's source with e
 | `events.jsonl` | `sorocov test` (`target/sorocov/events.jsonl`) |
 | `test_snapshots/*.json` | Soroban test snapshots (the last call of each test) |
 | `lcov.info`, `*.lcov` | `sorocov report --format lcov`, `cargo llvm-cov --lcov`, or any lcov file |
+| `*.gz` | Any of the above, gzipped (as CI artifacts often are) |
+
+Files are recognised by their content, so a renamed map or lcov file still loads. A file that can't be read is named in the status line, and the others still load.
 
 The page reads the same public formats the CLI writes (see "Public formats" in sorocov's CONTRIBUTING.md), and CI checks that its numbers match the CLI's on the example, line for line.
 

@@ -120,6 +120,14 @@ pre {
   justify-content: center;
 }
 
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
 button {
   font: inherit;
   padding: 8px 14px;

@@ -4,8 +4,12 @@ import {
   type CoverageMap,
   type FileCoverage,
   type Hits,
+  addMap,
   compare,
+  detectFormat,
+  gunzip,
   lineCoverage,
+  options,
   parseEvents,
   parseLcov,
   parseMap,
@@ -38,28 +42,42 @@ function say(message: string, isError = false) {
 
 async function readAll(input: HTMLInputElement): Promise<{ name: string; text: string }[]> {
   const files = [...(input.files ?? [])];
-  return Promise.all(files.map(async (f) => ({ name: f.webkitRelativePath || f.name, text: await f.text() })));
+  return Promise.all(
+    files.map(async (f) => {
+      const name = f.webkitRelativePath || f.name;
+      if (name.endsWith(".gz")) return { name: name.slice(0, -3), text: await gunzip(f) };
+      return { name, text: await f.text() };
+    }),
+  );
 }
 
-function addCoverageFile(name: string, text: string) {
-  if (name.endsWith(".sorocov.json")) {
-    state.maps.push(parseMap(text));
-  } else if (name.endsWith(".lcov") || name.endsWith(".info")) {
+/** Loads one coverage file. Returns a warning, if there is one. */
+function addCoverageFile(name: string, text: string): string | undefined {
+  const format = detectFormat(name, text);
+  if (format === "map") {
+    return addMap(state.maps, parseMap(text));
+  } else if (format === "lcov") {
     state.lcov.push({ name: name.split("/").pop() ?? name, files: parseLcov(text) });
   } else {
     parseEvents(text, state.hits);
   }
+  return undefined;
 }
 
 $<HTMLInputElement>("coverage-input").addEventListener("change", async (e) => {
   const input = e.target as HTMLInputElement;
-  try {
-    for (const f of await readAll(input)) addCoverageFile(f.name, f.text);
-    render();
-  } catch (err) {
-    say(String(err instanceof Error ? err.message : err), true);
+  const problems: string[] = [];
+  for (const f of await readAll(input)) {
+    try {
+      const warning = addCoverageFile(f.name, f.text);
+      if (warning) problems.push(`${f.name}: ${warning}`);
+    } catch (err) {
+      problems.push(`${f.name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   input.value = "";
+  render();
+  if (problems.length) say(problems.join(" · "), true);
 });
 
 $<HTMLInputElement>("source-input").addEventListener("change", async (e) => {
@@ -68,6 +86,11 @@ $<HTMLInputElement>("source-input").addEventListener("change", async (e) => {
     if (/\.(rs|toml)$/.test(f.name)) state.sources.set(f.name, f.text);
   }
   input.value = "";
+  render();
+});
+
+$<HTMLInputElement>("all-files").addEventListener("change", (e) => {
+  options.allFiles = (e.target as HTMLInputElement).checked;
   render();
 });
 
