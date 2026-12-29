@@ -192,7 +192,22 @@ export function sourceView(file: FileCoverage, source: string | undefined): HTML
     tr.append(code);
     table.append(tr);
   });
-  wrap.append(table);
+  const starts = missedRunStarts(file);
+  let at = -1;
+  const go = (step: number) => {
+    if (starts.length === 0) return;
+    at = (at + step + starts.length) % starts.length;
+    table.querySelector(`#L${starts[at]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const nav = el("div", "source-nav");
+  const prev = el("button", "secondary", "↑ Previous uncovered");
+  const next = el("button", "secondary", "↓ Next uncovered");
+  prev.type = next.type = "button";
+  prev.disabled = next.disabled = starts.length === 0;
+  prev.addEventListener("click", () => go(-1));
+  next.addEventListener("click", () => go(1));
+  nav.append(prev, next, el("span", "hint", `${starts.length} uncovered block${starts.length === 1 ? "" : "s"}`));
+  wrap.append(nav, table);
   // A shared link such as `#L33`: scroll there once the view is on the page.
   const target = /^#L(\d+)$/.exec(location.hash);
   if (target && file.lines.size > 0) {
