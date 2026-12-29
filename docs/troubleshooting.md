@@ -25,3 +25,15 @@ The map comes from a newer sorocov. The footer shows the map versions this page 
 ### `no SF: records found; is this an lcov file?`
 
 The file isn't lcov. `cargo llvm-cov` writes lcov with `--lcov --output-path lcov.info`.
+
+### `Nothing in the drop looked like coverage or Rust source.`
+
+Dropped files are sorted by name: `.rs` and `.toml` go to the source view; `.sorocov.json`, `events.jsonl`, `.info`, `.lcov` and `test_snapshots` files to coverage. `target`, `node_modules` and `.git` folders are skipped, so drop the map and events files themselves rather than the workspace.
+
+## No source next to the lines
+
+The page shows line numbers until it has the source. Pick the contract's folder in "Source folder" (or drop it). Paths are matched by their ending, so the folder can be anywhere on your machine.
+
+## Dropping folders doesn't work
+
+Folder drops use `webkitGetAsEntry`, which current Chrome, Edge, Firefox and Safari support. In other browsers, use the pickers.
