@@ -158,6 +158,7 @@ function render() {
       section(
         `Compare: ${a.name} vs ${b.name}`,
         intro,
+        labelInputs([a, b]),
         compareView(compare(a.files, b.files), state.sources, [a.name, b.name], unmatched(a.files, b.files)),
       ),
     );
@@ -165,3 +166,24 @@ function render() {
 }
 
 render();
+
+/** Text boxes that rename the compared sources (kept until Clear). */
+function labelInputs(pair: { key: string; name: string }[]): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "source-names";
+  pair.forEach((s, i) => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = s.name;
+    input.addEventListener("change", () => {
+      const name = input.value.trim();
+      if (name) state.labels.set(s.key, name);
+      else state.labels.delete(s.key);
+      render();
+    });
+    label.append(`Source ${i === 0 ? "A" : "B"}`, input);
+    wrap.append(label);
+  });
+  return wrap;
+}
