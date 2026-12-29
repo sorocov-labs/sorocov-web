@@ -8,6 +8,7 @@ import {
   type FunctionCoverage,
   type Gap,
   gaps,
+  gapsMarkdown,
   percent,
   ranges,
   sameFile,
@@ -179,7 +180,14 @@ export function compareView(
 /** The short version of the comparison: per file, the ranges only one source covers. */
 function gapReport(list: Gap[], labels: [string, string], jump: (path: string, line: number) => void): HTMLElement {
   const wrap = el("div", "gaps");
-  wrap.append(el("h3", undefined, "Gaps"));
+  const head = el("div", "gaps-head");
+  const copy = el("button", "secondary", "Copy as Markdown");
+  copy.type = "button";
+  copy.addEventListener("click", () => {
+    void navigator.clipboard.writeText(gapsMarkdown(list, labels));
+  });
+  head.append(el("h3", undefined, "Gaps"), copy);
+  wrap.append(head);
   if (list.length === 0) {
     wrap.append(el("p", "hint", `${labels[0]} and ${labels[1]} cover the same lines.`));
     return wrap;
