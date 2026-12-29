@@ -163,7 +163,7 @@ export function mapDetails(map: MapInfo): HTMLElement {
     list.append(el("dt", undefined, term), dd);
   };
   item("module id", map.module_id.toString(16).padStart(8, "0"));
-  item("wasm sha256", map.wasm_sha256);
+  item("wasm sha256", `${map.wasm_sha256.slice(0, 16)}…`, map.wasm_sha256);
   item("flush", map.flush);
   item("probes", String(map.probes.length));
   item("counter words", String(map.words));
