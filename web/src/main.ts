@@ -89,18 +89,47 @@ $<HTMLButtonElement>("clear").addEventListener("click", () => {
 // coverage.
 const SOURCE_FILE = /\.(rs|toml)$/;
 
+/** Every file under a dropped entry, with its path inside the drop. */
+function entryFiles(entry: FileSystemEntry): Promise<{ name: string; file: File }[]> {
+  if (entry.isFile) {
+    return new Promise((resolve, reject) =>
+      (entry as FileSystemFileEntry).file((file) => resolve([{ name: entry.fullPath.replace(/^\//, ""), file }]), reject),
+    );
+  }
+  if (["target", "node_modules", ".git"].includes(entry.name)) return Promise.resolve([]);
+  const reader = (entry as FileSystemDirectoryEntry).createReader();
+  const found: FileSystemEntry[] = [];
+  return new Promise((resolve, reject) => {
+    // readEntries returns entries in batches until it returns none.
+    const next = () =>
+      reader.readEntries((batch) => {
+        if (batch.length === 0) {
+          Promise.all(found.map(entryFiles)).then((lists) => resolve(lists.flat()), reject);
+        } else {
+          found.push(...batch);
+          next();
+        }
+      }, reject);
+    next();
+  });
+}
+
 document.addEventListener("dragover", (e) => {
   if (!e.dataTransfer?.types.includes("Files")) return;
   e.preventDefault();
 });
 
 document.addEventListener("drop", async (e) => {
-  if (!e.dataTransfer?.files.length) return;
+  if (!e.dataTransfer?.items.length) return;
   e.preventDefault();
-  for (const f of [...e.dataTransfer.files]) {
-    const text = await f.text();
-    if (SOURCE_FILE.test(f.name)) state.sources.set(f.name, text);
-    else addCoverageFile(f.name, text);
+  const entries = [...e.dataTransfer.items]
+    .map((item) => item.webkitGetAsEntry())
+    .filter((entry): entry is FileSystemEntry => entry !== null);
+  const files = (await Promise.all(entries.map(entryFiles))).flat();
+  for (const { name, file } of files) {
+    const text = await file.text();
+    if (SOURCE_FILE.test(name)) state.sources.set(name, text);
+    else addCoverageFile(name, text);
   }
   render();
 });
