@@ -248,6 +248,12 @@ export function bestMatch(path: string, candidates: FileCoverage[]): FileCoverag
   return best;
 }
 
+/** Paths in `b` that no file in `a` was matched to. */
+export function unmatched(a: FileCoverage[], b: FileCoverage[]): string[] {
+  const used = new Set(a.map((fa) => bestMatch(fa.path, b)));
+  return b.filter((fb) => !used.has(fb)).map((fb) => fb.path);
+}
+
 function parts(path: string): string[] {
   return path.replace(/\\/g, "/").split("/").filter(Boolean);
 }
