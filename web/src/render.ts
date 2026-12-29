@@ -136,7 +136,11 @@ export function compareView(
   labels: [string, string],
 ): HTMLElement {
   const wrap = el("div", "compare");
-  wrap.append(gapReport(gaps(files), labels));
+  const detailsFor = new Map<string, HTMLDetailsElement>();
+  const jump = (path: string, line: number) => {
+    detailsFor.get(path)?.querySelector<HTMLElement>(`tr[data-line="${line}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  wrap.append(gapReport(gaps(files), labels, jump));
   for (const f of files) {
     const counts = { both: 0, "only-a": 0, "only-b": 0, neither: 0 } as Record<Comparison, number>;
     for (const v of f.lines.values()) counts[v]++;
@@ -152,11 +156,13 @@ export function compareView(
       ),
     );
     details.append(summary);
+    detailsFor.set(f.path, details);
     const source = findSource(f.path, sources)?.split("\n");
     const table = el("table", "code");
     for (const [n, state] of f.lines) {
       const tr = el("tr");
       tr.dataset.compare = state;
+      tr.dataset.line = String(n);
       tr.append(el("td", "ln", String(n)), el("td", "tag", COMPARE_LABEL[state].replace("A", labels[0]).replace("B", labels[1])));
       tr.append(el("td", "text", source?.[n - 1] ?? ""));
       table.append(tr);
@@ -168,17 +174,40 @@ export function compareView(
 }
 
 /** The short version of the comparison: per file, the ranges only one source covers. */
-function gapReport(list: Gap[], labels: [string, string]): HTMLElement {
+function gapReport(list: Gap[], labels: [string, string], jump: (path: string, line: number) => void): HTMLElement {
   const wrap = el("div", "gaps");
   wrap.append(el("h3", undefined, "Gaps"));
   const ul = el("ul");
   for (const g of list) {
     const li = el("li");
     li.append(el("span", "mono", g.path));
-    if (g.onlyA.length) li.append(el("span", "gap", ` only ${labels[0]}: ${ranges(g.onlyA)}`));
-    if (g.onlyB.length) li.append(el("span", "gap", ` only ${labels[1]}: ${ranges(g.onlyB)}`));
+    for (const [label, lines] of [
+      [labels[0], g.onlyA],
+      [labels[1], g.onlyB],
+    ] as [string, number[]][]) {
+      if (lines.length === 0) continue;
+      li.append(el("span", "gap", ` only ${label}: `));
+      runs(lines).forEach(([a, b], i) => {
+        if (i > 0) li.append(", ");
+        const link = el("button", "link", a === b ? `${a}` : `${a}-${b}`);
+        link.type = "button";
+        link.addEventListener("click", () => jump(g.path, a));
+        li.append(link);
+      });
+    }
     ul.append(li);
   }
   wrap.append(ul);
   return wrap;
+}
+
+/** Sorted line numbers as inclusive `[first, last]` runs. */
+function runs(lines: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const n of lines) {
+    const last = out[out.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else out.push([n, n]);
+  }
+  return out;
 }
