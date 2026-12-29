@@ -92,6 +92,7 @@ function reset() {
   state.hits = new Map();
   state.lcov = [];
   state.sources = new Map();
+  state.labels = new Map();
 }
 
 function section(title: string, ...children: Node[]): HTMLElement {
