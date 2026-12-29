@@ -1,4 +1,5 @@
 import "./style.css";
+import "./version";
 import {
   type ContractCoverage,
   type CoverageMap,
@@ -108,6 +109,77 @@ $<HTMLButtonElement>("example").addEventListener("click", () => {
 $<HTMLButtonElement>("clear").addEventListener("click", () => {
   reset();
   render();
+});
+
+// Files dropped anywhere on the page go where the pickers would send
+// them: Rust sources and manifests to the source view, everything else to
+// coverage.
+const SOURCE_FILE = /\.(rs|toml)$/;
+const COVERAGE_FILE = /\.(json|jsonl|info|lcov)$/;
+
+/** Every file under a dropped entry, with its path inside the drop. */
+function entryFiles(entry: FileSystemEntry): Promise<{ name: string; file: File }[]> {
+  if (entry.isFile) {
+    return new Promise((resolve, reject) =>
+      (entry as FileSystemFileEntry).file((file) => resolve([{ name: entry.fullPath.replace(/^\//, ""), file }]), reject),
+    );
+  }
+  if (["target", "node_modules", ".git"].includes(entry.name)) return Promise.resolve([]);
+  const reader = (entry as FileSystemDirectoryEntry).createReader();
+  const found: FileSystemEntry[] = [];
+  return new Promise((resolve, reject) => {
+    // readEntries returns entries in batches until it returns none.
+    const next = () =>
+      reader.readEntries((batch) => {
+        if (batch.length === 0) {
+          Promise.all(found.map(entryFiles)).then((lists) => resolve(lists.flat()), reject);
+        } else {
+          found.push(...batch);
+          next();
+        }
+      }, reject);
+    next();
+  });
+}
+
+document.addEventListener("dragover", (e) => {
+  if (!e.dataTransfer?.types.includes("Files")) return;
+  e.preventDefault();
+  document.body.classList.add("dragging");
+});
+
+document.addEventListener("dragleave", (e) => {
+  // relatedTarget is null when the pointer leaves the window.
+  if (e.relatedTarget === null) document.body.classList.remove("dragging");
+});
+
+document.addEventListener("drop", async (e) => {
+  document.body.classList.remove("dragging");
+  if (!e.dataTransfer?.items.length) return;
+  e.preventDefault();
+  const entries = [...e.dataTransfer.items]
+    .map((item) => item.webkitGetAsEntry())
+    .filter((entry): entry is FileSystemEntry => entry !== null);
+  const files = (await Promise.all(entries.map(entryFiles))).flat();
+  const problems: string[] = [];
+  let added = 0;
+  for (const { name, file } of files) {
+    // A dropped workspace also holds package.json, READMEs and the like.
+    const isSource = SOURCE_FILE.test(name);
+    const isCoverage = COVERAGE_FILE.test(name) && (!name.endsWith(".json") || /(sorocov\.json|test_snapshots\/)/.test(name) || !name.includes("/"));
+    if (!isSource && !isCoverage) continue;
+    try {
+      const text = await file.text();
+      if (isSource) state.sources.set(name, text);
+      else addCoverageFile(name, text);
+      added++;
+    } catch (err) {
+      problems.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  render();
+  if (problems.length) say(problems.join(" · "), true);
+  else if (added === 0) say("Nothing in the drop looked like coverage or Rust source.", true);
 });
 
 function reset() {

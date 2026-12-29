@@ -113,6 +113,22 @@ pre {
   max-width: 100%;
 }
 
+body.dragging::after {
+  content: "Drop coverage files or a source folder";
+  position: fixed;
+  inset: 12px;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--fg);
+  font-size: 20px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 10;
+}
+
 .actions {
   display: flex;
   flex-direction: column;
