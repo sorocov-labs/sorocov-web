@@ -187,6 +187,11 @@ export function sourceView(file: FileCoverage, source: string | undefined): HTML
     table.append(tr);
   });
   wrap.append(table);
+  // A shared link such as `#L33`: scroll there once the view is on the page.
+  const target = /^#L(\d+)$/.exec(location.hash);
+  if (target && file.lines.size > 0) {
+    requestAnimationFrame(() => document.getElementById(`L${target[1]}`)?.scrollIntoView({ block: "center" }));
+  }
   return wrap;
 }
 
