@@ -138,7 +138,10 @@ export function compareView(
   const wrap = el("div", "compare");
   const detailsFor = new Map<string, HTMLDetailsElement>();
   const jump = (path: string, line: number) => {
-    detailsFor.get(path)?.querySelector<HTMLElement>(`tr[data-line="${line}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const d = detailsFor.get(path);
+    if (!d) return;
+    d.open = true;
+    d.querySelector<HTMLElement>(`tr[data-line="${line}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
   wrap.append(gapReport(gaps(files), labels, jump));
   for (const f of files) {
