@@ -11,7 +11,7 @@ Open the page, drop in what sorocov wrote, and see your contract's source with e
 - **Per-file coverage:** lines hit / total, a bar, and the uncovered line ranges. Sort by path, coverage or uncovered lines, and filter by path.
 - **Annotated source:** add your contract folder and each line is marked ✓ or ✗. Lines with no code of their own are left plain. Jump between uncovered blocks with the buttons or the `n` / `p` keys, and share a line with its `#L<n>` link.
 - **Functions:** how many basic blocks of each WASM function ran.
-- **Native vs WASM:** load sorocov's coverage together with an `lcov.info` from `cargo llvm-cov` (or any two lcov files), and the page lists the lines only one of them reaches. Code your native tests cover but the deployed WASM never runs in tests, or the other way round, is what this view is for.
+- **Native vs WASM:** load sorocov's coverage together with an `lcov.info` from `cargo llvm-cov` (or any two lcov files), and the page lists the lines only one of them reaches. Code your native tests cover but the deployed WASM never runs in tests, or the other way round, is what this view is for. A gap report at the top lists those line ranges per file, links to them, and copies as Markdown for an issue or PR. Name the two sources to make the labels readable.
 
 ## Inputs
 

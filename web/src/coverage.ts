@@ -272,7 +272,7 @@ export type Comparison = "both" | "only-a" | "only-b" | "neither";
 export function compare(a: FileCoverage[], b: FileCoverage[]): { path: string; lines: Map<number, Comparison> }[] {
   const out: { path: string; lines: Map<number, Comparison> }[] = [];
   for (const fa of a) {
-    const fb = b.find((x) => sameFile(x.path, fa.path));
+    const fb = bestMatch(fa.path, b);
     const lines = new Map<number, Comparison>();
     const all = new Set([...fa.lines.keys(), ...(fb?.lines.keys() ?? [])]);
     for (const n of [...all].sort((x, y) => x - y)) {
@@ -285,13 +285,83 @@ export function compare(a: FileCoverage[], b: FileCoverage[]): { path: string; l
   return out;
 }
 
-/** True when two paths end in the same file path (at least `dir/file`). */
-export function sameFile(x: string, y: string): boolean {
-  const px = x.replace(/\\/g, "/").split("/").filter(Boolean);
-  const py = y.replace(/\\/g, "/").split("/").filter(Boolean);
+/**
+ * The file in `candidates` that shares the longest path suffix with
+ * `path`, so `counter/src/lib.rs` doesn't match `token/src/lib.rs` just
+ * because both end in `src/lib.rs`.
+ */
+export function bestMatch(path: string, candidates: FileCoverage[]): FileCoverage | undefined {
+  let best: FileCoverage | undefined;
+  let bestLength = 0;
+  for (const c of candidates) {
+    if (!sameFile(c.path, path)) continue;
+    const n = suffixLength(c.path, path);
+    if (n > bestLength) {
+      best = c;
+      bestLength = n;
+    }
+  }
+  return best;
+}
+
+/** Paths in `b` that no file in `a` was matched to. */
+export function unmatched(a: FileCoverage[], b: FileCoverage[]): string[] {
+  const used = new Set(a.map((fa) => bestMatch(fa.path, b)));
+  return b.filter((fb) => !used.has(fb)).map((fb) => fb.path);
+}
+
+function parts(path: string): string[] {
+  return path.replace(/\\/g, "/").split("/").filter(Boolean);
+}
+
+/** How many trailing path components two paths share. */
+export function suffixLength(x: string, y: string): number {
+  const px = parts(x);
+  const py = parts(y);
   let n = 0;
   while (n < px.length && n < py.length && px[px.length - 1 - n] === py[py.length - 1 - n]) n++;
-  return n >= Math.min(2, px.length, py.length) && n > 0;
+  return n;
+}
+
+/** True when two paths end in the same file path (at least `dir/file`). */
+export function sameFile(x: string, y: string): boolean {
+  const n = suffixLength(x, y);
+  return n >= Math.min(2, parts(x).length, parts(y).length) && n > 0;
+}
+
+/** The lines only one source covers in one file. */
+export interface Gap {
+  path: string;
+  onlyA: number[];
+  onlyB: number[];
+}
+
+/** Per file, the lines only one source covers. Files where both agree are left out. */
+export function gaps(files: { path: string; lines: Map<number, Comparison> }[]): Gap[] {
+  return files
+    .map((f) => {
+      const onlyA: number[] = [];
+      const onlyB: number[] = [];
+      for (const [n, c] of f.lines) {
+        if (c === "only-a") onlyA.push(n);
+        else if (c === "only-b") onlyB.push(n);
+      }
+      return { path: f.path, onlyA, onlyB };
+    })
+    .filter((g) => g.onlyA.length + g.onlyB.length > 0);
+}
+
+/** The gap report as a Markdown list, for issues and pull request comments. */
+export function gapsMarkdown(list: Gap[], labels: [string, string]): string {
+  if (list.length === 0) return `${labels[0]} and ${labels[1]} cover the same lines.\n`;
+  const out = [`Lines only one source covers (${labels[0]} vs ${labels[1]}):`, ""];
+  for (const g of list) {
+    const parts: string[] = [];
+    if (g.onlyA.length) parts.push(`only ${labels[0]}: ${ranges(g.onlyA)}`);
+    if (g.onlyB.length) parts.push(`only ${labels[1]}: ${ranges(g.onlyB)}`);
+    out.push(`- \`${g.path}\`: ${parts.join("; ")}`);
+  }
+  return `${out.join("\n")}\n`;
 }
 
 /** Turns sorted line numbers into ranges such as `12-14, 20`. */

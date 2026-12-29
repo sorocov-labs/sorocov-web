@@ -2,7 +2,17 @@
 // with textContent: file contents and paths come from user files and are
 // never inserted as HTML.
 
-import { type Comparison, type FileCoverage, type FunctionCoverage, percent, ranges, sameFile } from "./coverage";
+import {
+  type Comparison,
+  type FileCoverage,
+  type FunctionCoverage,
+  type Gap,
+  gaps,
+  gapsMarkdown,
+  percent,
+  ranges,
+  sameFile,
+} from "./coverage";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -278,8 +288,20 @@ export function compareView(
   files: { path: string; lines: Map<number, Comparison> }[],
   sources: Map<string, string>,
   labels: [string, string],
+  onlyInB: string[] = [],
 ): HTMLElement {
   const wrap = el("div", "compare");
+  const detailsFor = new Map<string, HTMLDetailsElement>();
+  const jump = (path: string, line: number) => {
+    const d = detailsFor.get(path);
+    if (!d) return;
+    d.open = true;
+    d.querySelector<HTMLElement>(`tr[data-line="${line}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  wrap.append(gapReport(gaps(files), labels, jump));
+  if (onlyInB.length) {
+    wrap.append(el("p", "hint", `Only in ${labels[1]} (no matching file in ${labels[0]}): ${onlyInB.join(", ")}`));
+  }
   for (const f of files) {
     const counts = { both: 0, "only-a": 0, "only-b": 0, neither: 0 } as Record<Comparison, number>;
     for (const v of f.lines.values()) counts[v]++;
@@ -295,11 +317,13 @@ export function compareView(
       ),
     );
     details.append(summary);
+    detailsFor.set(f.path, details);
     const source = findSource(f.path, sources)?.split("\n");
     const table = el("table", "code");
     for (const [n, state] of f.lines) {
       const tr = el("tr");
       tr.dataset.compare = state;
+      tr.dataset.line = String(n);
       tr.append(el("td", "ln", String(n)), el("td", "tag", COMPARE_LABEL[state].replace("A", labels[0]).replace("B", labels[1])));
       tr.append(el("td", "text", source?.[n - 1] ?? ""));
       table.append(tr);
@@ -308,4 +332,60 @@ export function compareView(
     wrap.append(details);
   }
   return wrap;
+}
+
+/** The short version of the comparison: per file, the ranges only one source covers. */
+function gapReport(list: Gap[], labels: [string, string], jump: (path: string, line: number) => void): HTMLElement {
+  const wrap = el("div", "gaps");
+  const head = el("div", "gaps-head");
+  const copy = el("button", "secondary", "Copy as Markdown");
+  copy.type = "button";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(gapsMarkdown(list, labels));
+      copy.textContent = "Copied";
+    } catch (err) {
+      copy.textContent = `Copy failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    setTimeout(() => (copy.textContent = "Copy as Markdown"), 2000);
+  });
+  head.append(el("h3", undefined, "Gaps"), copy);
+  wrap.append(head);
+  if (list.length === 0) {
+    wrap.append(el("p", "hint", `${labels[0]} and ${labels[1]} cover the same lines.`));
+    return wrap;
+  }
+  const ul = el("ul");
+  for (const g of list) {
+    const li = el("li");
+    li.append(el("span", "mono", g.path));
+    for (const [label, lines] of [
+      [labels[0], g.onlyA],
+      [labels[1], g.onlyB],
+    ] as [string, number[]][]) {
+      if (lines.length === 0) continue;
+      li.append(el("span", "gap", ` only ${label}: `));
+      runs(lines).forEach(([a, b], i) => {
+        if (i > 0) li.append(", ");
+        const link = el("button", "link", a === b ? `${a}` : `${a}-${b}`);
+        link.type = "button";
+        link.addEventListener("click", () => jump(g.path, a));
+        li.append(link);
+      });
+    }
+    ul.append(li);
+  }
+  wrap.append(ul);
+  return wrap;
+}
+
+/** Sorted line numbers as inclusive `[first, last]` runs. */
+function runs(lines: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const n of lines) {
+    const last = out[out.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else out.push([n, n]);
+  }
+  return out;
 }

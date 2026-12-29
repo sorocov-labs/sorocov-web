@@ -15,6 +15,7 @@ import {
   parseMap,
   percent,
   totals,
+  unmatched,
 } from "./coverage";
 import { compareView, fileTable, findSource, functionTable, mapDetails, sourceView } from "./render";
 
@@ -29,6 +30,8 @@ const state = {
   hits: new Map<number, Hits>(),
   lcov: [] as { name: string; files: FileCoverage[] }[],
   sources: new Map<string, string>(),
+  /** Names the user gave to compared sources, by source key. */
+  labels: new Map<string, string>(),
 };
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -112,6 +115,7 @@ function reset() {
   state.hits = new Map();
   state.lcov = [];
   state.sources = new Map();
+  state.labels = new Map();
 }
 
 function section(title: string, ...children: Node[]): HTMLElement {
@@ -166,17 +170,45 @@ function render() {
   }
   // Two sources: show where they disagree, which is the point of
   // measuring WASM coverage next to native coverage.
-  const sources: { name: string; files: FileCoverage[] }[] = [
-    ...state.maps.map((m) => ({ name: "WASM", files: lineCoverage(m, state.hits).files })),
-    ...state.lcov,
+  const sources: { key: string; name: string; files: FileCoverage[] }[] = [
+    ...state.maps.map((m) => ({ key: `wasm:${m.module_id}`, name: "WASM", files: lineCoverage(m, state.hits).files })),
+    ...state.lcov.map((l) => ({ key: `lcov:${l.name}`, ...l })),
   ];
   if (sources.length >= 2) {
-    const [a, b] = sources;
+    const [a, b] = sources.map((s) => ({ ...s, name: state.labels.get(s.key) ?? s.name }));
     const intro = document.createElement("p");
     intro.className = "hint";
     intro.textContent = `Lines covered by only one source are the interesting ones: code your native tests reach but the deployed WASM never runs in tests, or the other way round.`;
-    out.append(section(`Compare: ${a.name} vs ${b.name}`, intro, compareView(compare(a.files, b.files), state.sources, [a.name, b.name])));
+    out.append(
+      section(
+        `Compare: ${a.name} vs ${b.name}`,
+        intro,
+        labelInputs([a, b]),
+        compareView(compare(a.files, b.files), state.sources, [a.name, b.name], unmatched(a.files, b.files)),
+      ),
+    );
   }
 }
 
 render();
+
+/** Text boxes that rename the compared sources (kept until Clear). */
+function labelInputs(pair: { key: string; name: string }[]): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "source-names";
+  pair.forEach((s, i) => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = s.name;
+    input.addEventListener("change", () => {
+      const name = input.value.trim();
+      if (name) state.labels.set(s.key, name);
+      else state.labels.delete(s.key);
+      render();
+    });
+    label.append(`Source ${i === 0 ? "A" : "B"}`, input);
+    wrap.append(label);
+  });
+  return wrap;
+}
