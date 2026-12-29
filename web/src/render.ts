@@ -73,6 +73,11 @@ const COLUMNS: [string, SortKey | null][] = [
  * `onOpen` is called with a file's index in `files`.
  */
 export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): HTMLElement {
+  const wrap = el("div", "file-table");
+  const filter = el("input", "filter");
+  filter.type = "search";
+  filter.placeholder = "Filter files";
+  filter.setAttribute("aria-label", "Filter files by path");
   const table = el("table", "files");
   const head = el("tr");
   const body = el("tbody");
@@ -80,7 +85,8 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
   let sort: SortKey = "path";
   let ascending = true;
   const draw = () => {
-    const shown = [...rows].sort(SORTS[sort]);
+    const query = filter.value.trim().toLowerCase();
+    const shown = rows.filter((r) => r.file.path.toLowerCase().includes(query)).sort(SORTS[sort]);
     if (!ascending) shown.reverse();
     body.replaceChildren(...shown.map((r) => fileRow(r, onOpen)));
     for (const th of head.querySelectorAll<HTMLElement>("th[data-key]")) {
@@ -107,8 +113,10 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
   table.append(el("thead"));
   table.tHead!.append(head);
   table.append(body);
+  filter.addEventListener("input", draw);
   draw();
-  return table;
+  wrap.append(filter, table);
+  return wrap;
 }
 
 export function functionTable(functions: FunctionCoverage[]): HTMLElement {
