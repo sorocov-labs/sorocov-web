@@ -135,6 +135,7 @@ document.addEventListener("drop", async (e) => {
     .filter((entry): entry is FileSystemEntry => entry !== null);
   const files = (await Promise.all(entries.map(entryFiles))).flat();
   const problems: string[] = [];
+  let added = 0;
   for (const { name, file } of files) {
     // A dropped workspace also holds package.json, READMEs and the like.
     const isSource = SOURCE_FILE.test(name);
@@ -144,12 +145,14 @@ document.addEventListener("drop", async (e) => {
       const text = await file.text();
       if (isSource) state.sources.set(name, text);
       else addCoverageFile(name, text);
+      added++;
     } catch (err) {
       problems.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   render();
   if (problems.length) say(problems.join(" · "), true);
+  else if (added === 0) say("Nothing in the drop looked like coverage or Rust source.", true);
 });
 
 function reset() {
