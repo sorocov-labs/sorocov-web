@@ -1,4 +1,5 @@
 import "./style.css";
+import "./version";
 import {
   type ContractCoverage,
   type CoverageMap,
