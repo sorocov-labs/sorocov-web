@@ -197,7 +197,10 @@ export function sourceView(file: FileCoverage, source: string | undefined): HTML
   const go = (step: number) => {
     if (starts.length === 0) return;
     at = (at + step + starts.length) % starts.length;
-    table.querySelector(`#L${starts[at]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    table.querySelector("tr.current")?.classList.remove("current");
+    const row = table.querySelector<HTMLElement>(`#L${starts[at]}`);
+    row?.classList.add("current");
+    row?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
   const nav = el("div", "source-nav");
   const prev = el("button", "secondary", "↑ Previous uncovered");
