@@ -88,6 +88,7 @@ $<HTMLButtonElement>("clear").addEventListener("click", () => {
 // them: Rust sources and manifests to the source view, everything else to
 // coverage.
 const SOURCE_FILE = /\.(rs|toml)$/;
+const COVERAGE_FILE = /\.(json|jsonl|info|lcov)$/;
 
 /** Every file under a dropped entry, with its path inside the drop. */
 function entryFiles(entry: FileSystemEntry): Promise<{ name: string; file: File }[]> {
@@ -127,8 +128,12 @@ document.addEventListener("drop", async (e) => {
     .filter((entry): entry is FileSystemEntry => entry !== null);
   const files = (await Promise.all(entries.map(entryFiles))).flat();
   for (const { name, file } of files) {
+    // A dropped workspace also holds package.json, READMEs and the like.
+    const isSource = SOURCE_FILE.test(name);
+    const isCoverage = COVERAGE_FILE.test(name) && (!name.endsWith(".json") || /(sorocov\.json|test_snapshots\/)/.test(name) || !name.includes("/"));
+    if (!isSource && !isCoverage) continue;
     const text = await file.text();
-    if (SOURCE_FILE.test(name)) state.sources.set(name, text);
+    if (isSource) state.sources.set(name, text);
     else addCoverageFile(name, text);
   }
   render();
