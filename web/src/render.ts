@@ -83,6 +83,9 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
     const shown = [...rows].sort(SORTS[sort]);
     if (!ascending) shown.reverse();
     body.replaceChildren(...shown.map((r) => fileRow(r, onOpen)));
+    for (const th of head.querySelectorAll<HTMLElement>("th[data-key]")) {
+      th.setAttribute("aria-sort", th.dataset.key === sort ? (ascending ? "ascending" : "descending") : "none");
+    }
   };
   for (const [label, key] of COLUMNS) {
     const th = el("th");
@@ -95,6 +98,7 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
         draw();
       });
       th.append(button);
+      th.dataset.key = key;
     } else {
       th.textContent = label;
     }
