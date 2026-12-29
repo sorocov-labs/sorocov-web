@@ -2,7 +2,16 @@
 // with textContent: file contents and paths come from user files and are
 // never inserted as HTML.
 
-import { type Comparison, type FileCoverage, type FunctionCoverage, percent, ranges, sameFile } from "./coverage";
+import {
+  type Comparison,
+  type FileCoverage,
+  type FunctionCoverage,
+  type Gap,
+  gaps,
+  percent,
+  ranges,
+  sameFile,
+} from "./coverage";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -127,6 +136,7 @@ export function compareView(
   labels: [string, string],
 ): HTMLElement {
   const wrap = el("div", "compare");
+  wrap.append(gapReport(gaps(files), labels));
   for (const f of files) {
     const counts = { both: 0, "only-a": 0, "only-b": 0, neither: 0 } as Record<Comparison, number>;
     for (const v of f.lines.values()) counts[v]++;
@@ -154,5 +164,21 @@ export function compareView(
     details.append(table);
     wrap.append(details);
   }
+  return wrap;
+}
+
+/** The short version of the comparison: per file, the ranges only one source covers. */
+function gapReport(list: Gap[], labels: [string, string]): HTMLElement {
+  const wrap = el("div", "gaps");
+  wrap.append(el("h3", undefined, "Gaps"));
+  const ul = el("ul");
+  for (const g of list) {
+    const li = el("li");
+    li.append(el("span", "mono", g.path));
+    if (g.onlyA.length) li.append(el("span", "gap", ` only ${labels[0]}: ${ranges(g.onlyA)}`));
+    if (g.onlyB.length) li.append(el("span", "gap", ` only ${labels[1]}: ${ranges(g.onlyB)}`));
+    ul.append(li);
+  }
+  wrap.append(ul);
   return wrap;
 }
