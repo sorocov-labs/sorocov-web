@@ -180,6 +180,10 @@ export function compareView(
 function gapReport(list: Gap[], labels: [string, string], jump: (path: string, line: number) => void): HTMLElement {
   const wrap = el("div", "gaps");
   wrap.append(el("h3", undefined, "Gaps"));
+  if (list.length === 0) {
+    wrap.append(el("p", "hint", `${labels[0]} and ${labels[1]} cover the same lines.`));
+    return wrap;
+  }
   const ul = el("ul");
   for (const g of list) {
     const li = el("li");
