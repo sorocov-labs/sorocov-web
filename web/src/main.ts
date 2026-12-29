@@ -12,7 +12,7 @@ import {
   percent,
   totals,
 } from "./coverage";
-import { compareView, fileTable, findSource, functionTable, sourceView } from "./render";
+import { compareView, fileTable, findSource, functionTable, mapDetails, sourceView } from "./render";
 
 import exampleMap from "../../fixtures/example/counter.wasm.sorocov.json?raw";
 import exampleEvents from "../../fixtures/example/events.jsonl?raw";
@@ -99,7 +99,7 @@ function section(title: string, ...children: Node[]): HTMLElement {
   return s;
 }
 
-function contractSection(c: ContractCoverage, label: string): HTMLElement {
+function contractSection(c: ContractCoverage, label: string, map?: CoverageMap): HTMLElement {
   const { hit, total } = totals(c.files);
   const p = document.createElement("p");
   p.className = "summary";
@@ -118,7 +118,8 @@ function contractSection(c: ContractCoverage, label: string): HTMLElement {
   const fs = document.createElement("summary");
   fs.textContent = `Functions (${c.functions.length})`;
   fns.append(fs, functionTable(c.functions));
-  return section(label, p, table, fns, viewer);
+  const meta = map ? [mapDetails(map)] : [];
+  return section(label, p, ...meta, table, fns, viewer);
 }
 
 function render() {
@@ -135,7 +136,7 @@ function render() {
     } else {
       say("");
     }
-    out.append(contractSection(c, `WASM coverage · module ${map.module_id.toString(16).padStart(8, "0")}`));
+    out.append(contractSection(c, `WASM coverage · module ${map.module_id.toString(16).padStart(8, "0")}`, map));
   }
   for (const l of state.lcov) {
     out.append(contractSection({ moduleId: 0, files: l.files, functions: [], events: 0, failedEvents: 0 }, `lcov · ${l.name}`));
