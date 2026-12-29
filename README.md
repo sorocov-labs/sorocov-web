@@ -2,7 +2,7 @@
 
 A browser viewer for [sorocov](https://github.com/sorocov-labs/sorocov) coverage reports: line coverage for Soroban contracts, measured on the compiled WASM your tests actually run.
 
-Open the page, drop in what sorocov wrote, and see your contract's source with every line marked covered or not. Nothing is uploaded: files are read in your browser.
+Open the page, drop in what sorocov wrote (files or a whole folder, anywhere on the page), and see your contract's source with every line marked covered or not. Nothing is uploaded: files are read in your browser.
 
 **Try it:** run it locally (below) and press **Load the example**, which loads the counter contract from sorocov's `examples/`.
 
@@ -32,6 +32,11 @@ npm run dev        # http://localhost:5173
 npm run build      # static site in dist/
 npm run smoke      # checks the coverage code against the CLI's output
 ```
+
+## Docs
+
+- [Input formats](docs/formats.md): the files the page reads, field by field.
+- [Troubleshooting](docs/troubleshooting.md): what each status message means.
 
 ## Contributing
 
