@@ -216,7 +216,7 @@ export type Comparison = "both" | "only-a" | "only-b" | "neither";
 export function compare(a: FileCoverage[], b: FileCoverage[]): { path: string; lines: Map<number, Comparison> }[] {
   const out: { path: string; lines: Map<number, Comparison> }[] = [];
   for (const fa of a) {
-    const fb = b.find((x) => sameFile(x.path, fa.path));
+    const fb = bestMatch(fa.path, b);
     const lines = new Map<number, Comparison>();
     const all = new Set([...fa.lines.keys(), ...(fb?.lines.keys() ?? [])]);
     for (const n of [...all].sort((x, y) => x - y)) {
@@ -227,6 +227,25 @@ export function compare(a: FileCoverage[], b: FileCoverage[]): { path: string; l
     out.push({ path: fa.path, lines });
   }
   return out;
+}
+
+/**
+ * The file in `candidates` that shares the longest path suffix with
+ * `path`, so `counter/src/lib.rs` doesn't match `token/src/lib.rs` just
+ * because both end in `src/lib.rs`.
+ */
+export function bestMatch(path: string, candidates: FileCoverage[]): FileCoverage | undefined {
+  let best: FileCoverage | undefined;
+  let bestLength = 0;
+  for (const c of candidates) {
+    if (!sameFile(c.path, path)) continue;
+    const n = suffixLength(c.path, path);
+    if (n > bestLength) {
+      best = c;
+      bestLength = n;
+    }
+  }
+  return best;
 }
 
 function parts(path: string): string[] {
