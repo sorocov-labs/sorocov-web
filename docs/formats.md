@@ -18,3 +18,31 @@ Written by `sorocov instrument` next to the instrumented WASM.
 | `probes` | object[] | One per basic block: `{ "function": <index>, "lines": [[<file index>, <line>], ...] }`. |
 
 Probe `i` is bit `i % 32` of counter word `i / 32`. A line is covered when any probe that lists it has its bit set in any event. Lines no probe lists have no code and are left out.
+
+## `events.jsonl`
+
+Written by `sorocov test`, one JSON object per line:
+
+```json
+{"module_id": 2864434397, "words": [4294967295, 1048575, 0], "failed_call": false}
+```
+
+`words` are the counter words from one flush. `failed_call` is true when the contract call that flushed them failed (a panic or a contract error). The page ORs the words of every line with the same `module_id`.
+
+## Test snapshots (`test_snapshots/**/*.json`)
+
+Soroban writes one per test. The page reads the `events` array and keeps the events whose topics are `[{"symbol": "sorocov"}, {"u32": <module_id>}]`, taking the words from `data.vec[*].u32`:
+
+```json
+{
+  "event": {
+    "body": { "v0": {
+      "topics": [{ "symbol": "sorocov" }, { "u32": 2864434397 }],
+      "data": { "vec": [{ "u32": 4294967295 }, { "u32": 0 }] }
+    } }
+  },
+  "failed_call": false
+}
+```
+
+Snapshots only hold each test's last call, so prefer `events.jsonl`, which `sorocov test` writes for every call.
