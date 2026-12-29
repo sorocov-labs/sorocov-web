@@ -273,6 +273,28 @@ export function sameFile(x: string, y: string): boolean {
   return n >= Math.min(2, parts(x).length, parts(y).length) && n > 0;
 }
 
+/** The lines only one source covers in one file. */
+export interface Gap {
+  path: string;
+  onlyA: number[];
+  onlyB: number[];
+}
+
+/** Per file, the lines only one source covers. Files where both agree are left out. */
+export function gaps(files: { path: string; lines: Map<number, Comparison> }[]): Gap[] {
+  return files
+    .map((f) => {
+      const onlyA: number[] = [];
+      const onlyB: number[] = [];
+      for (const [n, c] of f.lines) {
+        if (c === "only-a") onlyA.push(n);
+        else if (c === "only-b") onlyB.push(n);
+      }
+      return { path: f.path, onlyA, onlyB };
+    })
+    .filter((g) => g.onlyA.length + g.onlyB.length > 0);
+}
+
 /** Turns sorted line numbers into ranges such as `12-14, 20`. */
 export function ranges(lines: number[]): string {
   const out: string[] = [];
