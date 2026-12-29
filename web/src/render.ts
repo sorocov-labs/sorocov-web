@@ -151,6 +151,12 @@ export function findSource(path: string, sources: Map<string, string>): string |
   return undefined;
 }
 
+/** The first line of each run of uncovered lines, in order. */
+export function missedRunStarts(file: FileCoverage): number[] {
+  const missed = [...file.lines].filter(([, v]) => !v).map(([n]) => n).sort((a, b) => a - b);
+  return missed.filter((n, i) => i === 0 || missed[i - 1] !== n - 1);
+}
+
 /**
  * Source with each line marked covered, not covered or not instrumented.
  * Without the source, lists the instrumented line numbers instead.
