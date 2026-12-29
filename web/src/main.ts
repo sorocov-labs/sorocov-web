@@ -11,6 +11,7 @@ import {
   parseMap,
   percent,
   totals,
+  unmatched,
 } from "./coverage";
 import { compareView, fileTable, findSource, functionTable, sourceView } from "./render";
 
@@ -151,7 +152,13 @@ function render() {
     const intro = document.createElement("p");
     intro.className = "hint";
     intro.textContent = `Lines covered by only one source are the interesting ones: code your native tests reach but the deployed WASM never runs in tests, or the other way round.`;
-    out.append(section(`Compare: ${a.name} vs ${b.name}`, intro, compareView(compare(a.files, b.files), state.sources, [a.name, b.name])));
+    out.append(
+      section(
+        `Compare: ${a.name} vs ${b.name}`,
+        intro,
+        compareView(compare(a.files, b.files), state.sources, [a.name, b.name], unmatched(a.files, b.files)),
+      ),
+    );
   }
 }
 

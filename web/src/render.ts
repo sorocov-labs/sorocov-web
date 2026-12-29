@@ -135,6 +135,7 @@ export function compareView(
   files: { path: string; lines: Map<number, Comparison> }[],
   sources: Map<string, string>,
   labels: [string, string],
+  onlyInB: string[] = [],
 ): HTMLElement {
   const wrap = el("div", "compare");
   const detailsFor = new Map<string, HTMLDetailsElement>();
@@ -145,6 +146,9 @@ export function compareView(
     d.querySelector<HTMLElement>(`tr[data-line="${line}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
   wrap.append(gapReport(gaps(files), labels, jump));
+  if (onlyInB.length) {
+    wrap.append(el("p", "hint", `Only in ${labels[1]} (no matching file in ${labels[0]}): ${onlyInB.join(", ")}`));
+  }
   for (const f of files) {
     const counts = { both: 0, "only-a": 0, "only-b": 0, neither: 0 } as Record<Comparison, number>;
     for (const v of f.lines.values()) counts[v]++;
