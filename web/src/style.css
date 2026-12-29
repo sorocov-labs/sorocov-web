@@ -314,3 +314,34 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
+
+.file-table .filter {
+  width: min(100%, 320px);
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+button.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+th[aria-sort="ascending"] button.sort::after {
+  content: " ▲";
+  font-size: 0.75em;
+}
+
+th[aria-sort="descending"] button.sort::after {
+  content: " ▼";
+  font-size: 0.75em;
+}
