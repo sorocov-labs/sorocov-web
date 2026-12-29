@@ -81,6 +81,8 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
   const table = el("table", "files");
   const head = el("tr");
   const body = el("tbody");
+  const empty = el("p", "hint", "No file matches the filter.");
+  empty.hidden = true;
   const rows = fileRows(files);
   let sort: SortKey = "path";
   let ascending = true;
@@ -89,6 +91,7 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
     const shown = rows.filter((r) => r.file.path.toLowerCase().includes(query)).sort(SORTS[sort]);
     if (!ascending) shown.reverse();
     body.replaceChildren(...shown.map((r) => fileRow(r, onOpen)));
+    empty.hidden = shown.length > 0;
     for (const th of head.querySelectorAll<HTMLElement>("th[data-key]")) {
       th.setAttribute("aria-sort", th.dataset.key === sort ? (ascending ? "ascending" : "descending") : "none");
     }
@@ -115,7 +118,7 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
   table.append(body);
   filter.addEventListener("input", draw);
   draw();
-  wrap.append(filter, table);
+  wrap.append(filter, table, empty);
   return wrap;
 }
 
