@@ -46,3 +46,13 @@ Soroban writes one per test. The page reads the `events` array and keeps the eve
 ```
 
 Snapshots only hold each test's last call, so prefer `events.jsonl`, which `sorocov test` writes for every call.
+
+## lcov (`lcov.info`, `*.lcov`)
+
+The page reads:
+
+- `SF:<path>` starts a file;
+- `DA:<line>,<count>` marks a line, covered when the count is above zero;
+- `end_of_record` ends the file.
+
+Other records (`TN`, `FN`, `FNDA`, `BRDA`, `LF`, `LH`) are ignored for now. Paths are matched to source files and to the other source in a comparison by their longest common suffix, so the absolute prefixes of different machines don't matter.
