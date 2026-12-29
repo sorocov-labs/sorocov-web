@@ -20,6 +20,39 @@ function bar(pct: number): HTMLElement {
   return outer;
 }
 
+/** One file's numbers, kept with its index in the original list. */
+interface FileRow {
+  index: number;
+  file: FileCoverage;
+  hit: number;
+  total: number;
+  pct: number;
+  missed: number[];
+}
+
+function fileRows(files: FileCoverage[]): FileRow[] {
+  return files.map((file, index) => {
+    const hit = [...file.lines.values()].filter(Boolean).length;
+    const total = file.lines.size;
+    const missed = [...file.lines].filter(([, v]) => !v).map(([n]) => n).sort((a, b) => a - b);
+    return { index, file, hit, total, pct: percent(hit, total), missed };
+  });
+}
+
+function fileRow(r: FileRow, onOpen: (i: number) => void): HTMLElement {
+  const tr = el("tr");
+  const name = el("td");
+  const button = el("button", "link", r.file.path);
+  button.type = "button";
+  button.addEventListener("click", () => onOpen(r.index));
+  name.append(button);
+  tr.append(name, el("td", "num", `${r.hit}/${r.total} (${r.pct.toFixed(1)}%)`));
+  const b = el("td");
+  b.append(bar(r.pct));
+  tr.append(b, el("td", "missed", r.missed.length ? ranges(r.missed) : "—"));
+  return tr;
+}
+
 /** The file table. `onOpen` is called with a file's index. */
 export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): HTMLElement {
   const table = el("table", "files");
@@ -28,23 +61,7 @@ export function fileTable(files: FileCoverage[], onOpen: (i: number) => void): H
   table.append(el("thead"));
   table.tHead!.append(head);
   const body = el("tbody");
-  files.forEach((f, i) => {
-    const hit = [...f.lines.values()].filter(Boolean).length;
-    const total = f.lines.size;
-    const pct = percent(hit, total);
-    const missed = [...f.lines].filter(([, v]) => !v).map(([n]) => n).sort((a, b) => a - b);
-    const tr = el("tr");
-    const name = el("td");
-    const button = el("button", "link", f.path);
-    button.type = "button";
-    button.addEventListener("click", () => onOpen(i));
-    name.append(button);
-    tr.append(name, el("td", "num", `${hit}/${total} (${pct.toFixed(1)}%)`));
-    const b = el("td");
-    b.append(bar(pct));
-    tr.append(b, el("td", "missed", missed.length ? ranges(missed) : "—"));
-    body.append(tr);
-  });
+  for (const r of fileRows(files)) body.append(fileRow(r, onOpen));
   table.append(body);
   return table;
 }
