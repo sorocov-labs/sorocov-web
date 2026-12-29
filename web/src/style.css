@@ -358,3 +358,19 @@ table.code td.ln a:hover {
 table.code tr:target td {
   box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent);
 }
+
+.source-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.source-nav .hint {
+  margin: 0;
+}
+
+table.code tr.current td {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
